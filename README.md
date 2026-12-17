@@ -11,6 +11,12 @@ The repository is being ported in small, reviewable commits from:
 
 The shared Flutter UI is intended for Android, iOS, Linux, and Ubuntu Touch-oriented Linux builds. Platform-specific document opening, sharing, and enhancement runners live behind small adapters so the viewer itself stays portable.
 
+## Open a downloaded PDF
+
+Save the PDF in Downloads or Files, then tap **Open PDF** in PDF Magic. On Android, the app also registers as a viewer for PDF files opened or shared from other apps; on iOS it registers as a PDF document viewer. Device providers may need to download a cloud-only file before handing it over. PDF Magic itself does not fetch documents from a URL or upload them.
+
+The viewer uses the existing native PDFium backend via pdfrx, renders pages near the viewport, and opens the source read-only. **Share PDF** opens the OS share sheet only when you choose it. iOS may use a temporary app-owned copy to read a file after its access grant ends; the app removes its own copy after the viewer closes.
+
 ## Development
 
 This project targets Flutter 3.47 or newer and Dart 3.13 or newer.

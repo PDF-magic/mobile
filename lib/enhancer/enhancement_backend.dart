@@ -25,7 +25,7 @@ EnhancementBackend createEnhancementBackend() {
     return const LocalCliEnhancementBackend();
   }
 
-  return UnavailableEnhancementBackend(
+  return const UnavailableEnhancementBackend(
     'The imported enhancer currently depends on OCRmyPDF, qpdf, Python, and '
     'pikepdf. Android and iOS need a native on-device OCR/tagging backend '
     'before this workflow can run there without sending the PDF elsewhere.',

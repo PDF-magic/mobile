@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:pdfrx/pdfrx.dart';
 
 sealed class PdfSource {
-  const PdfSource({
-    required this.displayName,
-    this.referenceUri,
-  });
+  const PdfSource({required this.displayName, this.referenceUri});
 
   final String displayName;
   final Uri? referenceUri;
@@ -28,10 +26,20 @@ final class FilePdfSource extends PdfSource {
   const FilePdfSource({
     required this.path,
     required super.displayName,
+    this.ownedDirectory,
     super.referenceUri,
   });
 
   final String path;
+  final Directory? ownedDirectory;
+
+  Future<void> releaseOwnedCopy() async {
+    try {
+      await ownedDirectory?.delete(recursive: true);
+    } on FileSystemException {
+      // The OS may already have reclaimed a temporary copy.
+    }
+  }
 
   @override
   PdfDocumentRef createDocumentRef() => PdfDocumentRefFile(path);
@@ -47,20 +55,6 @@ final class DataPdfSource extends PdfSource {
   final Uint8List data;
 
   @override
-  PdfDocumentRef createDocumentRef() => PdfDocumentRefData(
-        data,
-        sourceName: displayName,
-      );
-}
-
-final class UriPdfSource extends PdfSource {
-  const UriPdfSource({
-    required this.uri,
-    required super.displayName,
-  }) : super(referenceUri: uri);
-
-  final Uri uri;
-
-  @override
-  PdfDocumentRef createDocumentRef() => PdfDocumentRefUri(uri);
+  PdfDocumentRef createDocumentRef() =>
+      PdfDocumentRefData(data, sourceName: displayName);
 }

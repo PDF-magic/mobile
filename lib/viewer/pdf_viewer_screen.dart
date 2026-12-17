@@ -8,6 +8,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../enhancer/enhancement_backend.dart';
+import '../enhancer/enhancement_models.dart';
 import '../enhancer/enhancement_screen.dart';
 import '../models/pdf_source.dart';
 import '../settings/app_settings.dart';
@@ -86,7 +87,6 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
     PdfDocument document,
     PdfViewerController controller,
   ) async {
-    final outline = await document.loadOutline();
     if (!mounted) {
       return;
     }
@@ -97,8 +97,13 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
       _pageCount = document.pages.length;
       _currentPage = page;
       _pageInput.text = page.toString();
-      _outline = outline;
     });
+    try {
+      final outline = await document.loadOutline();
+      if (mounted) setState(() => _outline = outline);
+    } on Object {
+      // A malformed outline must not block reading the rest of the PDF.
+    }
   }
 
   Future<void> _goToPage(int pageNumber) async {
@@ -160,24 +165,33 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Page link copied')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Page link copied')));
   }
 
   Future<void> _sharePage() async {
-    final text = widget.source.pageReference(_currentPage);
+    final source = widget.source;
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+    final FilePdfSource? local = source is FilePdfSource ? source : null;
     await SharePlus.instance.share(
       ShareParams(
-        text: text,
+        text: local == null ? source.pageReference(_currentPage) : null,
+        files: local == null
+            ? null
+            : [XFile(local.path, mimeType: 'application/pdf')],
+        fileNameOverrides: local == null ? null : [local.displayName],
+        sharePositionOrigin: origin,
         title: widget.source.displayName,
       ),
     );
   }
 
   Future<void> _enhanceCurrentPdf() async {
-    final result = await Navigator.of(context).push(
-      MaterialPageRoute(
+    final result = await Navigator.of(context).push<EnhancementResult>(
+      MaterialPageRoute<EnhancementResult>(
         builder: (context) => EnhancementScreen(
           source: widget.source,
           backend: _enhancementBackend,
@@ -191,10 +205,8 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
 
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (context) => PdfViewerScreen(
-          source: result.source,
-          settings: widget.settings,
-        ),
+        builder: (context) =>
+            PdfViewerScreen(source: result.source, settings: widget.settings),
       ),
     );
   }
@@ -251,19 +263,24 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
         backgroundColor: theme.colorScheme.surfaceContainerLowest,
         margin: 8,
         onViewerReady: _onViewerReady,
-        pagePaintCallbacks: [
-          _textSearcher.pageTextMatchPaintCallback,
-        ],
-        verticalCacheExtent: 1.5,
+        pagePaintCallbacks: [_textSearcher.pageTextMatchPaintCallback],
+        verticalCacheExtent: .5,
+        maxImageBytesCachedOnMemory: 32 * 1024 * 1024,
+        errorBannerBuilder: (context, error, stackTrace, ref) => const Center(
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'This PDF could not be displayed. It may be damaged or password protected.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
       ),
     );
 
     if (theme.brightness == Brightness.dark) {
       viewer = ColorFiltered(
-        colorFilter: const ColorFilter.mode(
-          Colors.white,
-          BlendMode.difference,
-        ),
+        colorFilter: const ColorFilter.mode(Colors.white, BlendMode.difference),
         child: viewer,
       );
     }
@@ -324,7 +341,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                     _enhancementBackend.available
                         ? 'OCR missing text and add structure'
                         : (_enhancementBackend.unavailableReason ??
-                            'Unavailable on this platform'),
+                              'Unavailable on this platform'),
                   ),
                 ),
               ),
@@ -354,7 +371,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                 value: _ViewerAction.sharePage,
                 child: ListTile(
                   leading: Icon(Icons.ios_share_rounded),
-                  title: Text('Share page'),
+                  title: Text('Share PDF'),
                 ),
               ),
               PopupMenuItem(
@@ -543,14 +560,12 @@ class _SearchToolbar extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Previous match',
-                onPressed:
-                    searcher.hasMatches ? searcher.goToPrevMatch : null,
+                onPressed: searcher.hasMatches ? searcher.goToPrevMatch : null,
                 icon: const Icon(Icons.keyboard_arrow_up_rounded),
               ),
               IconButton(
                 tooltip: 'Next match',
-                onPressed:
-                    searcher.hasMatches ? searcher.goToNextMatch : null,
+                onPressed: searcher.hasMatches ? searcher.goToNextMatch : null,
                 icon: const Icon(Icons.keyboard_arrow_down_rounded),
               ),
             ],
@@ -562,10 +577,7 @@ class _SearchToolbar extends StatelessWidget {
 }
 
 class _OutlineNodes extends StatelessWidget {
-  const _OutlineNodes({
-    required this.nodes,
-    required this.onOpen,
-  });
+  const _OutlineNodes({required this.nodes, required this.onOpen});
 
   final List<PdfOutlineNode> nodes;
   final ValueChanged<PdfOutlineNode> onOpen;
@@ -593,12 +605,7 @@ class _OutlineNodes extends StatelessWidget {
                       icon: const Icon(Icons.arrow_forward_rounded),
                     ),
               childrenPadding: const EdgeInsets.only(left: 16),
-              children: [
-                _OutlineNodes(
-                  nodes: node.children,
-                  onOpen: onOpen,
-                ),
-              ],
+              children: [_OutlineNodes(nodes: node.children, onOpen: onOpen)],
             ),
       ],
     );
@@ -653,7 +660,7 @@ class _ReaderToolbar extends StatelessWidget {
                     icon: const Icon(Icons.chevron_left_rounded),
                   ),
                   SizedBox(
-                    width: compact ? 88 : 112,
+                    width: compact ? 96 : 116,
                     child: Row(
                       children: [
                         SizedBox(
@@ -673,13 +680,20 @@ class _ReaderToolbar extends StatelessWidget {
                             onSubmitted: onSubmitPage,
                           ),
                         ),
-                        Text('/ ${pageCount == 0 ? '—' : pageCount}'),
+                        Expanded(
+                          child: Text(
+                            '/ ${pageCount == 0 ? '—' : pageCount}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ],
                     ),
                   ),
                   IconButton(
-                    onPressed:
-                        enabled && currentPage < pageCount ? onNext : null,
+                    onPressed: enabled && currentPage < pageCount
+                        ? onNext
+                        : null,
                     tooltip: 'Next page',
                     icon: const Icon(Icons.chevron_right_rounded),
                   ),

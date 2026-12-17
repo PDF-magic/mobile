@@ -34,7 +34,7 @@ void main() {
     });
 
     test('falls back to a local document label without a web reference', () {
-      final source = FilePdfSource(
+      const source = FilePdfSource(
         path: '/tmp/document.pdf',
         displayName: 'document.pdf',
       );
