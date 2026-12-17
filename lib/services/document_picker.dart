@@ -5,23 +5,18 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 
 import '../models/pdf_source.dart';
+import 'local_pdf.dart';
 
 class DocumentPicker {
   const DocumentPicker();
 
   Future<PdfSource?> pickPdf() async {
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: false,
+    final file = await FilePicker.pickFile(
       allowedExtensions: const ['pdf'],
       type: FileType.custom,
-      withData: false,
     );
+    if (file == null) return null;
 
-    if (result == null || result.files.isEmpty) {
-      return null;
-    }
-
-    final file = result.files.single;
     final path = file.path;
     if (path == null || path.isEmpty) {
       throw const FileSystemException(
@@ -29,9 +24,6 @@ class DocumentPicker {
       );
     }
 
-    return FilePdfSource(
-      path: path,
-      displayName: file.name,
-    );
+    return prepareLocalPdf(File(path), displayName: file.name);
   }
 }

@@ -8,7 +8,7 @@ import 'settings/app_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  pdfrxFlutterInitialize();
+  await pdfrxFlutterInitialize();
 
   final settings = AppSettingsController();
   await settings.load();
