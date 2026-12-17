@@ -22,16 +22,16 @@ class MainActivity : FlutterActivity() {
     private fun handlePdfIntent(intent: Intent) {
         if (
             intent.action != Intent.ACTION_VIEW &&
-            intent.action != Intent.ACTION_EDIT &&
             intent.action != Intent.ACTION_SEND
         ) {
             return
         }
 
         val uri = intent.data ?: streamUri(intent) ?: return
-        OpenFileHandlerPlugin.handleOpenURI(
-            uri,
+        OpenFileHandlerPlugin.handleOpenURIs(
+            listOf(uri),
             true,
+            intent.action != Intent.ACTION_SEND,
         )
     }
 
