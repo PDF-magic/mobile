@@ -13,13 +13,17 @@ typedef OpenPdfCallback = Future<void> Function(PdfSource source);
 typedef OpenPdfErrorCallback = void Function(Object error);
 
 class SystemPdfOpenService {
-  SystemPdfOpenService({OpenFileHandler? handler})
-    : _handler = handler ?? OpenFileHandler();
+  SystemPdfOpenService({OpenFileHandler? handler, String? operatingSystem})
+    : _handler = handler ?? OpenFileHandler(),
+      _operatingSystem = operatingSystem ?? Platform.operatingSystem;
 
   final OpenFileHandler _handler;
 
+  final String _operatingSystem;
+  int _pendingCopies = 0;
+
   bool get supported =>
-      Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
+      const {'android', 'ios', 'macos'}.contains(_operatingSystem);
 
   StreamSubscription<dynamic>? listen({
     required OpenPdfCallback onPdf,
@@ -41,6 +45,8 @@ class SystemPdfOpenService {
   }
 
   Future<PdfSource> _toPdfSource(OpenFileHandlerFile opened) async {
+    final ios = _operatingSystem == 'ios';
+    if (ios) _pendingCopies++;
     try {
       final path = opened.path;
       if (path == null || path.isEmpty) {
@@ -49,10 +55,10 @@ class SystemPdfOpenService {
       return await prepareLocalPdf(
         File(path),
         displayName: opened.name,
-        keepPrivateCopy: Platform.isIOS,
+        keepPrivateCopy: ios,
       );
     } finally {
-      if (Platform.isIOS) await _handler.releaseIosURIs();
+      if (ios && --_pendingCopies == 0) await _handler.releaseIosURIs();
     }
   }
 }

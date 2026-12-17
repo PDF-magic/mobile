@@ -11,16 +11,20 @@ import 'settings/app_settings.dart';
 import 'viewer/pdf_viewer_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({required this.settings, super.key});
+  const HomeScreen({
+    required this.settings,
+    this.documentPicker = const DocumentPicker(),
+    super.key,
+  });
 
   final AppSettingsController settings;
+  final DocumentPicker documentPicker;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final DocumentPicker _picker = const DocumentPicker();
   final SystemPdfOpenService _systemOpen = SystemPdfOpenService();
   StreamSubscription<dynamic>? _systemOpenSubscription;
   bool _opening = false;
@@ -47,7 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() => _opening = true);
     try {
-      final source = await _picker.pickPdf();
+      final source = await widget.documentPicker.pickPdf();
       if (source == null) {
         return;
       }
