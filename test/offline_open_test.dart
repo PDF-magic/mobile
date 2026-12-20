@@ -5,10 +5,22 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_magic_mobile/home_screen.dart';
+import 'package:pdf_magic_mobile/models/pdf_source.dart';
+import 'package:pdf_magic_mobile/services/document_picker.dart';
 import 'package:pdf_magic_mobile/services/local_pdf.dart';
 import 'package:pdf_magic_mobile/settings/app_settings.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _CancelPicker extends DocumentPicker {
+  int calls = 0;
+
+  @override
+  Future<PdfSource?> pickPdf() async {
+    calls++;
+    return null;
+  }
+}
 
 class _UnusedPreferences implements SharedPreferencesAsync {
   @override
@@ -93,6 +105,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final settings = AppSettingsController(preferences: _UnusedPreferences());
+    final picker = _CancelPicker();
     addTearDown(settings.dispose);
     await tester.pumpWidget(
       MaterialApp(
@@ -101,10 +114,14 @@ void main() {
               .copyWith(textScaler: const TextScaler.linear(1.8)),
           child: child!,
         ),
-        home: HomeScreen(settings: settings),
+        home: HomeScreen(settings: settings, documentPicker: picker),
       ),
     );
     await tester.ensureVisible(find.text('Open PDF'));
+    expect(find.text('Open PDF').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Open PDF'));
+    await tester.pumpAndSettle();
+    expect(picker.calls, 1);
     expect(find.text('Open PDF').hitTestable(), findsOneWidget);
     expect(find.text('Open web PDF'), findsNothing);
     expect(tester.takeException(), isNull);

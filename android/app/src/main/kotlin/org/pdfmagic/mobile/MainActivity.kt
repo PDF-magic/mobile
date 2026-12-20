@@ -27,7 +27,11 @@ class MainActivity : FlutterActivity() {
             return
         }
 
+        // Explicit intents can bypass the manifest's MIME filter.
+        val mime = intent.type?.substringBefore(';')?.trim()
+        if (mime != null && !mime.equals("application/pdf", ignoreCase = true)) return
         val uri = intent.data ?: streamUri(intent) ?: return
+        if (uri.scheme != "content") return
         OpenFileHandlerPlugin.handleOpenURIs(
             listOf(uri),
             true,
